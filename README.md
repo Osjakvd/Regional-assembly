@@ -58,6 +58,7 @@ Cada evento (por ejemplo, cada asamblea) tiene su propio directorio, asignacione
 - **Respaldos:** exportar el evento actual, exportar todos o importar.
 
 ### Directorio
+- **Editar y agregar personas.** Cada fila tiene un botón *Editar*: abre los campos (nombre, congregación, teléfono y correo) con *Guardar* y *Cancelar*; nada se guarda hasta que pulses *Guardar*. Las cartas, los directorios y Dir. dptos. usan al instante el dato corregido, y las asignaciones de la persona no cambian. En la nube, **todo el equipo** (administrador y editores) puede editar y agregar personas; el registro de cambios anota quién editó y el valor anterior de cada campo. Si dos personas editan a la vez la misma, gana el último en guardar. *Quitar* e *Importar* son solo del administrador del evento.
 - **Importar CSV.** Columnas reconocidas: *Congregación, Nombre, Segundo nombre, Apellidos, Teléfono (Celular), Teléfono, Correo electrónico*. Une nombre y apellidos y prefiere el celular. Soporta campos entre comillas con saltos de línea.
 - **Importar PDF** de contactos con formato de tarjetas (privilegio, "Apellidos, Nombres", congregación, celular, correo). Antes de guardar se muestra una **pantalla de revisión** donde puedes corregir o desmarcar filas.
 - Los duplicados (mismo correo o nombre) se omiten.
@@ -143,13 +144,15 @@ Con una cuenta, un evento puede compartirse con un equipo de hasta **6 personas:
 
 | Rol | Qué puede hacer |
 |---|---|
-| **Administrador del evento** (uno por evento) | Todo dentro del evento: datos de la asamblea, directorio (alta, importación y baja), presidente, jefes de área, cualquier departamento, cartas de todas las áreas, invitar personas y gestionar el equipo. |
-| **Editor de área** (los otros 5) | Asigna solo en los **departamentos de su área**; activa o desactiva los departamentos de su área; marca «sin participación» a personas libres o de su área; ve y marca solo las **cartas de su área**. Ve el directorio completo, las asignaciones, el organigrama, los directorios y el registro de todo el evento. |
+| **Administrador del evento** (uno por evento) | Todo dentro del evento: datos de la asamblea, directorio (alta, edición, importación y baja), presidente, jefes de área, cualquier departamento, cartas de todas las áreas, invitar personas y gestionar el equipo. |
+| **Editor de área** (los otros 5) | Asigna solo en los **departamentos de su área**; activa o desactiva los departamentos de su área; marca «sin participación» a personas libres o de su área; ve y marca solo las **cartas de su área**. **Edita y agrega personas del directorio.** Ve el directorio completo, las asignaciones, el organigrama, los directorios y el registro de todo el evento. |
 | **Administrador general** | Ve todos los eventos (solo lectura, salvo en los que también es miembro) y es el único que puede **eliminarlos**. Da permiso de crear eventos a quien será administrador de evento. |
 
 No hay lectores: quien no pertenece a un evento no ve nada de él.
 
 ### Cuenta y acceso
+
+Al abrir la aplicación **sin sesión iniciada** aparece una pantalla de bienvenida con dos opciones: *Crear cuenta o iniciar sesión* o *Trabajar en este dispositivo* (sin cuenta y sin internet). Si eliges trabajar en el dispositivo, la aplicación lo recuerda y no vuelve a preguntar; la bienvenida reaparece si abres un enlace de invitación o si cierras sesión. Con la sesión iniciada la aplicación abre directo, en el último evento que usabas.
 
 1. Abre la pestaña **Cuenta** → *Crear cuenta* (nombre, correo y contraseña). Si se pide, confirma el correo con el enlace que llega (revisa también *spam*; ábrelo desde el mismo dispositivo).
 2. Puedes entrar con contraseña o con un **enlace por correo**. *Olvidé mi contraseña* envía un correo para cambiarla.

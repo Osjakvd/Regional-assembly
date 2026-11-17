@@ -68,7 +68,7 @@ La app es una página estática; la parte colaborativa usa un proyecto de **Supa
 
 ### Puesta en marcha (una sola vez)
 
-1. **Esquema:** en Supabase → *SQL Editor*, pega y ejecuta `supabase/01_esquema.sql` completo (si ya habías ejecutado una versión anterior, aplica los parches `03_…`, `04_…` y `05_…` o reinicia con `99_…`). Los detalles de roles, reglas y funciones están en `supabase/LEEME_SQL.md`.
+1. **Esquema:** en Supabase → *SQL Editor*, pega y ejecuta `supabase/01_esquema.sql` completo (si ya habías ejecutado una versión anterior, aplica los parches `03_…` a `06_…` en orden o reinicia con `99_…`). Los detalles de roles, reglas y funciones están en `supabase/LEEME_SQL.md`.
 2. **Administrador general:** crea tu cuenta (en la app o en *Authentication → Users*) y ejecuta:
    `update public.profiles set is_superadmin = true, can_create_events = true where email = 'TU_CORREO';`
    Desde la pestaña *Cuenta* podrás dar permiso de crear eventos a otras cuentas.
@@ -121,6 +121,7 @@ La app es una página estática; la parte colaborativa usa un proyecto de **Supa
 
 | Versión | Cambios |
 |---|---|
+| 2.2 | **Edición del directorio** (botón *Editar* con Guardar/Cancelar; todo el equipo puede editar y agregar personas; quitar e importar siguen siendo del administrador del evento; el registro anota el valor anterior) y **pantalla de bienvenida** sin sesión (cuenta o trabajar en este dispositivo). En la nube requiere el parche `supabase/06_parche_edicion_directorio.sql` |
 | 2.1 | Bloque opcional **Tecnología informática y técnicos** dentro de Audio y Video (Asignación, organigrama, directorios y cartas lo agrupan en Audio y Video; Dir. dptos. lo muestra como fila propia). En la nube requiere el parche `supabase/05_parche_tecnologia_informatica.sql` |
 | 2.0 | **Versión colaborativa:** cuentas, eventos en la nube con equipo de 6 (2 por área), roles (administrador general, administrador de evento, editor de área), invitaciones por enlace, sincronización en tiempo real, solicitud y aprobación para ver cartas de otras áreas, copia de un evento local a la nube. Los eventos locales siguen funcionando igual |
 | 1.11 | El ZIP de cartas incluye en el nombre el área filtrada |

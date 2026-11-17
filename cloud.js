@@ -68,6 +68,30 @@ function cloudAsmCard(){return `<h2 style="margin-top:20px">Evento en la nube</h
 function cartasAccessCard(){if(!CL.cur||CL.role!='editor'||CL.access=='approved')return '';
   const st=CL.access;return `<div class="cd"><b>Cartas de otras áreas</b><p class="mu">${st=='pending'?'Tu solicitud está pendiente: el administrador del evento debe aprobarla. Cuando la apruebe, aparecerá aquí el selector de área (solo lectura).':`Ves solo las cartas de tu área (${esc(CL.area)}).${st=='denied'?' El administrador no aprobó tu solicitud anterior.':''} Si necesitas verlas todas (solo lectura), pide permiso al administrador del evento.`}</p>${st=='pending'?'':`<div class="r"><button onclick="cloudReqAccess()">${st=='denied'?'Volver a solicitar':'Solicitar ver las demás áreas'}</button></div>`}</div>`}
 
+
+/* ---------- Pantalla de bienvenida (solo sin sesión iniciada) ---------- */
+function hasStoredSession(){try{const v=JSON.parse(localStorage.getItem('asamblea-auth')||'null');return !!(v&&(v.access_token||v.refresh_token))}catch(e){return false}}
+function welcomeNeeded(afterAuth){
+  if(!sb||CL.user||CL.recovery||CL.skipWel)return false;
+  if(!afterAuth&&hasStoredSession())return false;                          // sesión guardada: va directo (se confirma al resolver la sesión)
+  if(/access_token=|refresh_token=|type=(recovery|signup|magiclink|invite|email_change)/.test(location.hash||''))return false; // viene de un enlace de correo
+  if(lsg('asamblea-inv'))return true;                                      // abrió una invitación
+  return lsg('asamblea-welcome')!='local'}                                  // ya eligió trabajar en local
+function cloudWelcome(afterAuth){
+  let w=document.getElementById('wel');
+  if(!welcomeNeeded(afterAuth)){if(w)w.remove();return}
+  if(w)return;
+  const inv=!!lsg('asamblea-inv');
+  w=document.createElement('div');w.id='wel';w.setAttribute('role','dialog');
+  w.style.cssText='position:fixed;inset:0;z-index:90;background:var(--bg1);color:var(--t0);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto';
+  w.innerHTML=`<div style="max-width:440px;width:100%"><h1 style="margin:0 0 6px;text-align:center">Organización de Asamblea Regional</h1><p class="mu" style="text-align:center;margin:0 0 14px">¡Bienvenido! Elige cómo quieres trabajar.</p>
+${inv?'<div class="cd"><b>Tienes una invitación a un evento</b><p class="mu">Crea tu cuenta o inicia sesión y quedarás unido al evento automáticamente.</p></div>':''}
+<div class="cd"><b>Crear cuenta o iniciar sesión</b><p class="mu">Para trabajar en equipo en eventos en la nube y ver al instante los cambios de los demás.</p><div class="r"><button class="on" id="wel-acc" onclick="welAccount()">Crear cuenta o iniciar sesión</button></div></div>
+<div class="cd"><b>Trabajar en este dispositivo</b><p class="mu">Sin cuenta y sin internet: tus datos se guardan solo aquí. Puedes crear una cuenta más adelante desde la pestaña Cuenta.</p><div class="r"><button id="wel-loc" onclick="welLocal()">Trabajar en este dispositivo</button></div></div></div>`;
+  document.body.appendChild(w)}
+function welAccount(){const inv=!!lsg('asamblea-inv');if(inv)CL.mode='up';CL.skipWel=true;T='cta';const w=document.getElementById('wel');if(w)w.remove();render()}
+function welLocal(){lss('asamblea-welcome','local');const inv=!!lsg('asamblea-inv');if(T=='cta')T='asm';const w=document.getElementById('wel');if(w)w.remove();render();if(inv)toast('Tu invitación queda guardada: cuando quieras unirte, ve a la pestaña Cuenta.')}
+
 /* ---------- Sesión ---------- */
 function cloudInit(){
   ICO.cta='<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>';
@@ -78,15 +102,16 @@ function cloudInit(){
   document.addEventListener('visibilitychange',()=>{if(!CL.cur)return;if(document.hidden){CL.hid=Date.now();cloudFlush()}else if(CL.hid&&Date.now()-CL.hid>20000&&!CL.dirty)cloudReload(true)});
   window.addEventListener('online',()=>{if(CL.cur){cloudFlush();cloudReload(true)}});
   window.addEventListener('beforeunload',e=>{if(CL.cur&&(CL.dirty||CL.busy)){e.preventDefault();e.returnValue=''}});
+  cloudWelcome();
   if(!sb){CL.ready=true;return}
   try{sb.auth.onAuthStateChange((ev,ses)=>{setTimeout(()=>cloudAuth(ev,ses),0)})}catch(e){console.error(e)}
 }
 async function cloudAuth(ev,ses){
   if(ev=='PASSWORD_RECOVERY'){CL.recovery=true;T='cta'}
   const u=ses&&ses.user||null;
-  if(u){if(!CL.user||CL.user.id!=u.id){CL.user=u;CL.ready=true;render();await cloudStart()}else CL.user=u}
-  else if(CL.user){CL.user=null;CL.prof=null;CL.events=[];CL.adm=null;if(CL.cur){await cloudClose();evLoad(EV.cur)}}
-  CL.ready=true;render()}
+  if(u){if(!CL.user||CL.user.id!=u.id){CL.user=u;CL.ready=true;cloudWelcome();render();await cloudStart()}else CL.user=u}
+  else if(CL.user){CL.user=null;CL.prof=null;CL.events=[];CL.adm=null;CL.skipWel=false;try{localStorage.removeItem('asamblea-welcome')}catch(e){}if(CL.cur){await cloudClose();evLoad(EV.cur)}}
+  CL.ready=true;cloudWelcome(true);render()}
 async function cloudStart(){
   try{await cloudProfile();const joined=await cloudAcceptPending();await cloudList();
     const last=joined||lsg('asamblea-last')||'';
@@ -178,7 +203,8 @@ const ckr=r=>{if(r.error)throw r.error;return r};
 const chunks=(a,n)=>{const r=[];for(let i=0;i<a.length;i+=n)r.push(a.slice(i,i+n));return r};
 async function runOps(id,o){
   if(Object.keys(o.asm).length){const r=ckr(await sb.from('events').update(o.asm).eq('id',id).select('id'));if(!r.data.length)throw {message:'No tienes permiso para cambiar los datos del evento.'}}
-  for(const c of chunks(o.pIns,300))ckr(await sb.from('people').insert(c));
+  // los editores agregan de una en una (varias a la vez = importación, solo del administrador)
+  for(const c of (CL.role=='admin'?chunks(o.pIns,300):o.pIns.map(x=>[x])))ckr(await sb.from('people').insert(c));
   for(const u of o.pUpd){const r=ckr(await sb.from('people').update(u.d).eq('id',u.id).select('id'));if(!r.data.length)throw {message:'No tienes permiso para editar a esa persona.'}}
   if(o.aDel.length)ckr(await sb.from('assignments').delete().eq('event_id',id).in('slot',o.aDel));
   for(const r0 of o.prIns)ckr(await sb.from('dept_presence').insert(r0));
