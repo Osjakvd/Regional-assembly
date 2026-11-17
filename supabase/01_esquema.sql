@@ -404,16 +404,14 @@ begin
   end if;
 
   -- auth.uid() nulo = operación de confianza (SQL Editor / service_role): sin restricciones.
+  -- Los datos de la persona (nombre, congregación, teléfono, correo) los puede editar todo el equipo
+  -- (administrador y editores). Solo «sin participación» tiene una regla fina para el editor:
   if auth.uid() is not null and not public.is_admin(new.event_id) then
-    -- editor de área: solo puede cambiar «sin participación»…
-    if (new.nombre, new.cong, new.tel, new.correo) is distinct from (old.nombre, old.cong, old.tel, old.correo) then
-      raise exception 'Solo un administrador puede editar los datos de una persona' using errcode = '42501';
-    end if;
     if new.no is distinct from old.no then
       if public.member_role(new.event_id) is distinct from 'editor' then
         raise exception 'No tienes permiso para marcar «sin participación»' using errcode = '42501';
       end if;
-      -- …a libres y a quienes estén en su área (no a quien tenga una asignación fuera de ella)
+      -- a libres y a quienes estén en su área (no a quien tenga una asignación fuera de ella)
       if exists (select 1 from public.assignments a
                  where a.event_id = old.event_id and a.person_id = old.id
                    and not public.can_edit_slot(a.event_id, a.slot)) then
@@ -448,6 +446,10 @@ language plpgsql security definer set search_path = '' as $$
 declare g record; one text;
 begin
   for g in select event_id, count(*) as n from new_rows group by event_id loop
+    -- varias personas en una sola operación = importación: solo el administrador del evento
+    if g.n > 1 and auth.uid() is not null and not public.is_admin(g.event_id) then
+      raise exception 'Solo el administrador del evento puede agregar varias personas a la vez (importar)' using errcode = '42501';
+    end if;
     if g.n = 1 then
       select r.nombre into one from new_rows r where r.event_id = g.event_id;
       perform public.app_log(g.event_id, 'Agregó a ' || one || ' al directorio');
@@ -460,6 +462,28 @@ end $$;
 create trigger people_log_ins after insert on public.people
   referencing new table as new_rows
   for each statement execute function public.trg_people_log_ins();
+
+create function public.trg_people_log_data() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare ch text[] := '{}';
+begin
+  if old.nombre is distinct from new.nombre then
+    ch := ch || ('nombre «' || coalesce(nullif(old.nombre, ''), '(vacío)') || '» → «' || coalesce(nullif(new.nombre, ''), '(vacío)') || '»'); end if;
+  if old.cong is distinct from new.cong then
+    ch := ch || ('congregación «' || coalesce(nullif(old.cong, ''), '(vacío)') || '» → «' || coalesce(nullif(new.cong, ''), '(vacío)') || '»'); end if;
+  if old.tel is distinct from new.tel then
+    ch := ch || ('teléfono «' || coalesce(nullif(old.tel, ''), '(vacío)') || '» → «' || coalesce(nullif(new.tel, ''), '(vacío)') || '»'); end if;
+  if old.correo is distinct from new.correo then
+    ch := ch || ('correo «' || coalesce(nullif(old.correo, ''), '(vacío)') || '» → «' || coalesce(nullif(new.correo, ''), '(vacío)') || '»'); end if;
+  if array_length(ch, 1) > 0 then
+    perform public.app_log(new.event_id, 'Editó a ' || old.nombre || ': ' || array_to_string(ch, '; '));
+  end if;
+  return null;
+end $$;
+create trigger people_log_data after update of nombre, cong, tel, correo on public.people
+  for each row when (old.nombre is distinct from new.nombre or old.cong is distinct from new.cong
+                  or old.tel is distinct from new.tel or old.correo is distinct from new.correo)
+  execute function public.trg_people_log_data();
 
 create function public.trg_people_log_del() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -844,10 +868,12 @@ create policy members_del on public.members for delete to authenticated
 create policy invites_sel on public.invites for select to authenticated using (public.is_admin(event_id) or public.is_superadmin());
 create policy invites_del on public.invites for delete to authenticated using (public.is_admin(event_id) or public.is_superadmin());
 
--- Directorio: todos los miembros (y el general) lo ven completo; solo el administrador da de alta/baja/edita datos;
--- el editor de área puede cambiar «sin participación» (lo afina el trigger trg_people_bu).
+-- Directorio: todos los miembros (y el general) lo ven completo; todo el equipo (administrador y editores) agrega
+-- y edita personas; solo el administrador del evento quita personas e importa varias a la vez.
+-- El editor además puede cambiar «sin participación» con una regla fina (trigger trg_people_bu).
 create policy people_sel on public.people for select to authenticated using (public.can_read_event(event_id));
-create policy people_ins on public.people for insert to authenticated with check (public.is_admin(event_id));
+create policy people_ins on public.people for insert to authenticated
+  with check (public.member_role(event_id) in ('admin', 'editor'));
 create policy people_upd on public.people for update to authenticated
   using (public.member_role(event_id) in ('admin', 'editor'))
   with check (public.member_role(event_id) in ('admin', 'editor'));
