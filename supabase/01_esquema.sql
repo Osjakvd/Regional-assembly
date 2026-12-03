@@ -166,7 +166,7 @@ create index people_event_idx on public.people (event_id);
 -- Claves de puesto (`slot`), igual que en la app local:
 --   AC:h AC:x AP:h AP:x AA:h AA:x   responsable / auxiliar de área
 --   PR                              presidente de la asamblea
---   <dept>:0 .. <dept>:3            departamento (0 = superintendente/coordinador)
+--   <dept>:0, <dept>:1 .. <dept>:99 departamento (0 = superintendente/coordinador; auxiliares sin límite práctico)
 create table public.assignments (
   event_id   uuid not null references public.events(id) on delete cascade,
   slot       text not null,
@@ -189,7 +189,7 @@ create table public.dept_presence (
 
 create table public.letter_status (
   event_id   uuid not null,
-  slot       text not null check (slot ~ '^[a-z]+:[0-3]$'),   -- solo puestos de departamento
+  slot       text not null check (slot ~ '^[a-z]+:(0|[1-9][0-9]?)$'),   -- solo puestos de departamento (0 = responsable, 1..99 = auxiliares)
   state      text not null check (state in ('p', 'e', 'a', 'd')), -- Pendiente/Enviada/Aceptó/Declinó
   person_id  uuid not null,       -- la fija la BD a partir de la asignación
   updated_at timestamptz not null default now(),
@@ -249,7 +249,7 @@ $$;
 -- id del departamento si el puesto es de departamento (…:0..3); si no, null
 create function public.slot_dept(p_slot text) returns text
 language sql immutable set search_path = '' as $$
-  select case when p_slot ~ '^[a-z]+:[0-3]$' then split_part(p_slot, ':', 1) end
+  select case when p_slot ~ '^[a-z]+:(0|[1-9][0-9]?)$' then split_part(p_slot, ':', 1) end
 $$;
 
 -- área a la que pertenece el puesto (null para PR o puestos inexistentes)
@@ -257,7 +257,7 @@ create function public.slot_area(p_slot text) returns text
 language sql stable security definer set search_path = '' as $$
   select case
     when p_slot ~ '^A[CPA]:[hx]$' then left(p_slot, 2)
-    when p_slot ~ '^[a-z]+:[0-3]$' then
+    when p_slot ~ '^[a-z]+:(0|[1-9][0-9]?)$' then
       (select d.area_id from public.departments d where d.id = split_part(p_slot, ':', 1))
   end
 $$;
@@ -299,12 +299,13 @@ language sql stable security definer set search_path = '' as $$
       (select case when right(p_slot, 1) = 'h' then a.name else 'Auxiliar de ' || a.name end
          from public.areas a where a.id = left(p_slot, 2))
     -- bloque «Tecnología informática y técnicos»: se muestra dentro de Audio y Video
-    when p_slot ~ '^tinf:[0-3]$' then
-      case when right(p_slot, 1) = '0' then 'Superintendente de Tecnología informática' else 'Técnico de Audio y Video' end
-    when p_slot ~ '^[a-z]+:[0-3]$' then
+    when p_slot ~ '^tinf:(0|[1-9][0-9]?)$' then
+      case when split_part(p_slot, ':', 2) = '0' then 'Superintendente de Tecnología informática' else 'Técnico de Audio y Video' end
+    when p_slot ~ '^[a-z]+:(0|[1-9][0-9]?)$' then
       (select (case
                  when split_part(p_slot, ':', 2) = '0' then (case when d.coordinator then 'Coordinador' else 'Superintendente' end)
-                 when d.av then (array['Auxiliar Audio', 'Auxiliar Video', 'Auxiliar Plataforma'])[split_part(p_slot, ':', 2)::int]
+                 -- Audio y Video: los 3 primeros auxiliares tienen su área; del 4.º en adelante, «Auxiliar» (sin límite)
+                 when d.av then coalesce((array['Auxiliar Audio', 'Auxiliar Video', 'Auxiliar Plataforma'])[split_part(p_slot, ':', 2)::int], 'Auxiliar')
                  else 'Auxiliar'
                end) || ' · ' || d.name
          from public.departments d where d.id = split_part(p_slot, ':', 1))
