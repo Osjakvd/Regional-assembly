@@ -77,10 +77,12 @@ const pres=d=>{if(d.en){const p=ALLD().find(x=>x.id==d.en);if(p&&!pres(p))return
 /* Un departamento con `en` es un bloque que se muestra DENTRO del departamento padre (Asignación, organigrama, directorios y cartas); solo Dir. dptos. lo muestra como fila propia. */
 const subsOf=d=>d.en?[]:ALLD().filter(x=>x.en==d.id&&pres(x));
 const pdeps=a=>a.deps.filter(d=>!d.en&&pres(d));
-const gslots=d=>[d,...subsOf(d)].flatMap(x=>slots(x).map((l,i)=>({l,k:x.id+':'+i,d:x,i})));
-const tlab=(x,i,l)=>x.ti?(i==0?'Sup. Tec. informática:':'Técnico A/V:'):(i==0?(x.co?'Coord.':'Sup.'):(x.av?l.replace('Auxiliar','Aux.')+':':'Aux.'));
+const gslots=d=>[d,...subsOf(d)].flatMap(x=>slots(x,Math.max(4,lastIdx(x)+1)).map((l,i)=>({l,k:x.id+':'+i,d:x,i})));
+const tlab=(x,i,l)=>x.ti?(i==0?'Sup. Tec. informática:':'Técnico A/V:'):(i==0?(x.co?'Coord.':'Sup.'):(x.av&&i<4?l.replace('Auxiliar','Aux.')+':':'Aux.'));
 const tiName=()=>{const s=!!S.as['tinf:0'],q=[1,2,3].some(i=>S.as['tinf:'+i]);return s&&!q?'Tecnología informática':q&&!s?'Técnicos de Audio y Video':'Tecnología informática / Técnicos de Audio y Video'};
-const slots=d=>d.ti?['Superintendente de Tecnología informática','Técnico de Audio y Video','Técnico de Audio y Video','Técnico de Audio y Video']:[d.co?'Coordinador':'Superintendente',...(d.av?['Auxiliar Audio','Auxiliar Video','Auxiliar Plataforma']:['Auxiliar','Auxiliar','Auxiliar'])];
+const lastIdx=d=>{let m=0;for(const k in S.as){const q=k.split(':');if(q[0]==d.id&&+q[1]>m)m=+q[1]}return m};
+const slotLbl=(d,i)=>i==0?(d.ti?'Superintendente de Tecnología informática':d.co?'Coordinador':'Superintendente'):d.ti?'Técnico de Audio y Video':d.av&&i<4?['Auxiliar Audio','Auxiliar Video','Auxiliar Plataforma'][i-1]:'Auxiliar';
+const slots=(d,n)=>Array.from({length:n||4},(_,i)=>slotLbl(d,i));  /* sin límite de auxiliares: por defecto 4 puestos (responsable + 3) y crece con las asignaciones */
 const used=()=>new Set(Object.entries(S.as).filter(([k])=>{const i=k.split(':')[0];const d=AREAS.flatMap(a=>a.deps).find(x=>x.id==i);return !d||pres(d)}).map(e=>e[1]));
 const nm=k=>{const p=P(S.as[k]);return p?esc(p.nombre):'<span class="mu">—</span>'};
 (window.claude?window.claude.use('downloads'):Promise.resolve(null)).then(d=>{DL=d;if(T=='cartas'||T=='asm')render()}).catch(()=>{});
@@ -107,7 +109,7 @@ let FL='all';
 const live=k=>{const i=k.split(':')[0];const d=AREAS.flatMap(a=>a.deps).find(x=>x.id==i);return !d||pres(d)};
 const keysOf=id=>Object.keys(S.as).filter(k=>S.as[k]==id&&live(k));
 const isDep=k=>!/^(A[CPA]:|PR$)/.test(k);
-function kl(k){if(k=='PR')return'Presidente de la asamblea';const a=AREAS.find(x=>k.startsWith(x.id+':'));if(a)return k.endsWith(':h')?a.h:'Auxiliar de '+a.h;const d=AREAS.flatMap(x=>x.deps).find(x=>x.id==k.split(':')[0]);return d?slots(d)[+k.split(':')[1]]+(d.ti?'':' · '+d.n):'—'}
+function kl(k){if(k=='PR')return'Presidente de la asamblea';const a=AREAS.find(x=>k.startsWith(x.id+':'));if(a)return k.endsWith(':h')?a.h:'Auxiliar de '+a.h;const d=AREAS.flatMap(x=>x.deps).find(x=>x.id==k.split(':')[0]);return d?slotLbl(d,+k.split(':')[1])+(d.ti?'':' · '+d.n):'—'}
 function match(p,f){if(f=='all')return true;if(f=='no')return !!p.no;if(p.no)return false;const ks=keysOf(p.id);if(f=='free')return !ks.length;if(f=='asg')return ks.length>0;const [t,v]=f.split(':');
 return ks.some(k=>{const i=k.split(':')[0],n=k.split(':')[1];if(t=='area'){const a=AREAS.find(x=>x.id==v);return k.startsWith(v+':')||a.deps.some(d=>d.id==i)}
 if(t=='dep')return i==v;if(t=='role'){if(v=='pres')return k=='PR';if(v=='jefe')return/^A[CPA]:h$/.test(k);if(v=='axa')return/^A[CPA]:x$/.test(k);if(v=='sup')return isDep(k)&&n=='0';return isDep(k)&&+n>0}return false})}
@@ -136,7 +138,7 @@ const seen=new Set(S.people.map(p=>(p.correo||p.nombre).toLowerCase()));let n=0;
 /* Asignación */
 function selOld(k){const u=used(),cur=S.as[k];return `<select onchange="setA('${k}',this.value)"><option value="">— sin asignar —</option>${S.people.filter(p=>p.id==cur||!u.has(p.id)).sort((a,b)=>a.nombre.localeCompare(b.nombre)).map(p=>`<option value="${p.id}"${p.id==cur?' selected':''}>${esc(p.nombre)}${p.cong?' · '+esc(p.cong):''}</option>`).join('')}</select>`}
 function setA(k,v){const pr=S.as[k];if(v&&pr!=v&&used().has(v)){alert('Esa persona ya tiene otra asignación.');render();return}if(pr&&pr!=v){const q=P(pr);lg('Quitó a '+(q?q.nombre:'—')+' de '+kl(k))}if(v){if(pr!=v)lg('Asignó a '+P(v).nombre+': '+kl(k));S.as[k]=v}else delete S.as[k];save();render()}
-function asgBody(d){return slots(d).map((l,i)=>`<div class="mu">${l}${i==3&&!d.av?' (opcional)':''}</div>${sel(d.id+':'+i)}`).join('')}
+function asgBody(d){return slots(d,Math.max(4,lastIdx(d)+2)).map((l,i)=>`<div class="mu">${l}${i==3&&!d.av?' (opcional)':''}</div>${sel(d.id+':'+i)}`).join('')}
 function asgCard(d){const sub=ALLD().filter(x=>x.en==d.id);return `<div class="cd"><label><input type="checkbox" ${pres(d)?'checked':''} ${canDept(d.id)?'':'disabled'} onchange="setPres('${d.id}',this.checked)"> <b>${d.n}</b></label>${pres(d)?asgBody(d)+sub.map(s=>`<div style="margin-top:12px;padding-top:8px;border-top:1px dashed var(--bg3)"><label><input type="checkbox" ${pres(s)?'checked':''} ${canDept(s.id)?'':'disabled'} onchange="setPres('${s.id}',this.checked)"> <b>${s.n}</b> <span class="mu">(opcional)</span></label>${pres(s)?asgBody(s):''}</div>`).join(''):'<div class="mu">No presente en esta asamblea</div>'}</div>`}
 function vAsg(){const a=AREAS.find(x=>x.id==AR);
 return `<div class="r np">${AREAS.map(x=>`<button class="${x.id==AR?'on':''}" onclick="AR='${x.id}';render()">${x.h}</button>`).join('')}</div>
@@ -152,7 +154,7 @@ const CSL={p:'Pendiente',e:'Enviada',a:'Aceptó',d:'Declinó'};
 const USR=()=>lsg('asamblea-user')||'';
 function lg(x){if(CL.cur)return;S.log=S.log||[];S.log.push({t:Date.now(),u:USR(),x});if(S.log.length>3000)S.log.splice(0,500)}
 const csOf=r=>{const c=(S.cs||{})[r.k];return c&&c.p==r.p.id?c.e:'p'};
-function recips(){const o=[];AREAS.forEach(a=>{const sup=P(S.as[a.id+':h']);pdeps(a).forEach(D0=>gslots(D0).forEach(({l,k,d,i})=>{const p=P(S.as[k]);if(!p)return;o.push({p,a,d,i,sup,k,directo:d.ti?P(S.as[d.en+':0']):i?P(S.as[d.id+':0']):null,puesto:d.ti?l:i==0?`${l} de ${d.n.replace(/\s*\(.*?\)/g,'')}`:(d.av?l:`Auxiliar de ${d.n.replace(/\s*\(.*?\)/g,'')}`)})}))});return cloudRecipsFilter(o)}
+function recips(){const o=[];AREAS.forEach(a=>{const sup=P(S.as[a.id+':h']);pdeps(a).forEach(D0=>gslots(D0).forEach(({l,k,d,i})=>{const p=P(S.as[k]);if(!p)return;o.push({p,a,d,i,sup,k,directo:d.ti?P(S.as[d.en+':0']):i?P(S.as[d.id+':0']):null,puesto:d.ti?l:i==0?`${l} de ${d.n.replace(/\s*\(.*?\)/g,'')}`:(d.av&&i<4?l:`Auxiliar de ${d.n.replace(/\s*\(.*?\)/g,'')}`)})}))});return cloudRecipsFilter(o)}
 function crs(){return recips().filter(r=>(CF=='all'||r.a.id==CF)&&(CS=='all'||csOf(r)==CS))}
 function vCartas(){const A=recips(),R=crs(),n=e=>A.filter(r=>csOf(r)==e).length;
 return `<h2>Cartas de invitación (${A.length})</h2><p class="mu">${n('p')} pendientes · ${n('e')} enviadas · ${n('a')} aceptaron · ${n('d')} declinaron</p>
@@ -179,7 +181,7 @@ function selOld(k){return `<input placeholder="Buscar por nombre, apellido o con
 const PI=k=>{const p=P(S.as[k]);return p?{n:p.nombre,t:p.tel||'',c:p.cong||''}:null};
 function G(){const A=S.asm,ar=[['Coordinador del Comité','Auxiliar del coordinador del Comité'],['Superintendente del programa','Auxiliar del superintendente del programa'],['Superintendente de Alojamiento','Auxiliar del superintendente de Alojamiento']];
 return {t:'DIRECTORIO DE DEPARTAMENTOS DE LA ASAMBLEA REGIONAL',l:'"'+A.nombre+'"',s:'CEDE: '+A.ciudad+', '+A.recinto+' '+A.fechas,hd:AREAS.map((a,i)=>({l:ar[i][0],p:PI(a.id+':h')})),ax:AREAS.map((a,i)=>({l:ar[i][1],p:PI(a.id+':x')})),pr:PI('PR'),
-rows:AREAS.flatMap((a,ai)=>a.deps.filter(pres).map(d=>({ai,n:d.ti?tiName():d.n+(d.av?' (auxiliares: Audio, Video y Plataforma)':''),c:[0,1,2,3].map(i=>PI(d.id+':'+i))})))}}
+rows:AREAS.flatMap((a,ai)=>a.deps.filter(pres).flatMap(d=>{const r=[{ai,n:d.ti?tiName():d.n+(d.av?' (auxiliares: Audio, Video y Plataforma)':''),c:[0,1,2,3].map(i=>PI(d.id+':'+i))}];for(let i=4;i<=lastIdx(d);i+=3)r.push({ai,n:(d.ti?tiName():d.n)+' (continuación)',c:[null,i,i+1,i+2].map(x=>x==null?null:PI(d.id+':'+x))});return r}))}}
 const PC=['#f4cccc','#d0e0e3','#fce5cd'];
 function vDpt(){const g=G(),c=p=>p?`<b>${esc(p.n)}</b><br>Cel: ${esc(p.t)}<br>${esc(p.c)}`:'<span class="mu">—</span>';
 return `<div class="r np"><button class="on" onclick="gPdf()">Descargar PDF</button><button onclick="gXls()">Descargar Excel</button></div><p class="mu">Vista previa. Los departamentos no presentes no se incluyen.</p>
@@ -187,7 +189,7 @@ return `<div class="r np"><button class="on" onclick="gPdf()">Descargar PDF</but
 <div class="w"><table><tr>${g.hd.map(h=>`<td><i>${h.l}</i><br>${c(h.p)}</td>`).join('')}</tr><tr>${g.ax.map(h=>`<td><i>${h.l}</i><br>${c(h.p)}</td>`).join('')}</tr></table></div>
 <p><b>Presidente de la Asamblea Regional:</b> ${g.pr?esc(g.pr.n)+' · '+esc(g.pr.c):'<span class="mu">(sin asignar)</span>'}</p>
 <div class="w"><table><tr><th>Departamento</th><th>Superintendente</th><th>Auxiliar A</th><th>Auxiliar B</th><th>Auxiliar C</th></tr>${g.rows.map(r=>`<tr><th style="background:${PC[r.ai]};color:#000">${esc(r.n)}</th>${r.c.map(p=>`<td>${c(p)}</td>`).join('')}</tr>`).join('')}</table></div>`}
-async function gPdf(){try{const {PDFDocument,StandardFonts,rgb}=PDFLib,g=G(),doc=await PDFDocument.create(),pg=doc.addPage([612,792]),F=await doc.embedFont(StandardFonts.Helvetica),B=await doc.embedFont(StandardFonts.HelveticaBold);
+async function gPdf(){try{const {PDFDocument,StandardFonts,rgb}=PDFLib,g=G(),doc=await PDFDocument.create(),F=await doc.embedFont(StandardFonts.Helvetica),B=await doc.embedFont(StandardFonts.HelveticaBold);let pg=doc.addPage([612,792]);
 const cl=s=>String(s||'').replace(/[^\u0020-\u007E\u00A0-\u00FF]/g,''),h2=x=>rgb(parseInt(x.slice(1,3),16)/255,parseInt(x.slice(3,5),16)/255,parseInt(x.slice(5,7),16)/255);
 const box=(x,t,w,h,f)=>pg.drawRectangle({x,y:792-t-h,width:w,height:h,color:f?h2(f):undefined,borderColor:rgb(0,0,0),borderWidth:.5});
 const tx=(s,x,t,w,sz,f,ct,mn)=>{s=cl(s);mn=mn||4.5;while(sz>mn&&f.widthOfTextAtSize(s,sz)>w)sz-=.25;while(s.length>1&&f.widthOfTextAtSize(s,sz)>w)s=s.slice(0,-2)+'…';pg.drawText(s,{x:ct?x+(w-f.widthOfTextAtSize(s,sz))/2:x,y:792-t-sz,size:sz,font:f})};
@@ -198,8 +200,9 @@ box(30,72,552,14,'#d9ead3');tx('COMITÉ DE ASAMBLEA REGIONAL',30,75,552,9,B,1);
 [g.hd,g.ax].forEach((r,j)=>r.forEach((h,i)=>{const x=30+i*184,t=86+j*40;box(x,t,184,40,PC[i]);tx(h.l,x+3,t+3,178,6.5,B);pc(h.p,x,t+8,184)}));
 box(30,166,552,16,'#d9d2e9');tx('Presidente de la Asamblea Regional: '+(g.pr?g.pr.n+'  '+g.pr.c:''),33,170,546,7.5,B);
 ['Departamento','Superintendente','Auxiliar A','Auxiliar B','Auxiliar C'].forEach((h,i)=>{const x=i?126+(i-1)*114:30,w=i?114:96;box(x,186,w,14);tx(h,x,189,w,7.5,B,1)});
-const rh=Math.min(34,(762-200)/Math.max(1,g.rows.length));
-g.rows.forEach((r,k)=>{const t=200+k*rh;box(30,t,96,rh,PC[r.ai]);wr(r.n,90,6.5,B).slice(0,4).forEach((l,i)=>tx(l,33,t+3+i*7.5,90,6.5,B));r.c.forEach((p,i)=>{const x=126+i*114;box(x,t,114,rh);pc(p,x,t,114)})});
+const rh=34;let t0=200,cnt=0,cap=Math.floor((762-200)/rh);
+g.rows.forEach(r=>{if(cnt==cap){pg=doc.addPage([612,792]);tx('DIRECTORIO DE DEPARTAMENTOS (continuación)',30,22,552,8,B);['Departamento','Superintendente','Auxiliar A','Auxiliar B','Auxiliar C'].forEach((h,i)=>{const x=i?126+(i-1)*114:30,w=i?114:96;box(x,36,w,14);tx(h,x,39,w,7.5,B,1)});t0=50;cnt=0;cap=Math.floor((762-50)/rh)}
+const t=t0+cnt*rh;cnt++;box(30,t,96,rh,PC[r.ai]);wr(r.n,90,6.5,B).slice(0,4).forEach((l,i)=>tx(l,33,t+3+i*7.5,90,6.5,B));r.c.forEach((p,i)=>{const x=126+i*114;box(x,t,114,rh);pc(p,x,t,114)})});
 await sv(pfn('Directorio de departamentos'),await doc.save())}catch(e){alert('Error al generar el PDF: '+e.message)}}
 async function gXls(){try{const g=G(),wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Directorio');ws.columns=[{width:30},{width:34},{width:34},{width:34},{width:34}];
 const CL=['FFF4CCCC','FFD0E0E3','FFFCE5CD'],fl=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}}),bd={top:{style:'thin'},left:{style:'thin'},bottom:{style:'thin'},right:{style:'thin'}};
