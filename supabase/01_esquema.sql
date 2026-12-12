@@ -166,6 +166,7 @@ create index people_event_idx on public.people (event_id);
 -- Claves de puesto (`slot`), igual que en la app local:
 --   AC:h AC:x AP:h AP:x AA:h AA:x   responsable / auxiliar de área
 --   PR                              presidente de la asamblea
+--   PR:1 .. PR:99                   auxiliares del presidente (no generan carta)
 --   <dept>:0, <dept>:1 .. <dept>:99 departamento (0 = superintendente/coordinador; auxiliares sin límite práctico)
 create table public.assignments (
   event_id   uuid not null references public.events(id) on delete cascade,
@@ -264,7 +265,9 @@ $$;
 
 create function public.slot_valid(p_slot text) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select p_slot = 'PR' or public.slot_area(p_slot) is not null
+  select p_slot = 'PR'
+      or p_slot ~ '^PR:[1-9][0-9]?$'          -- auxiliares del presidente (sin límite práctico)
+      or public.slot_area(p_slot) is not null
 $$;
 
 -- ¿Puede la persona conectada asignar / quitar / ver carta de este puesto?
@@ -295,6 +298,7 @@ create function public.slot_label(p_slot text) returns text
 language sql stable security definer set search_path = '' as $$
   select case
     when p_slot = 'PR' then 'Presidente de la asamblea'
+    when p_slot ~ '^PR:[1-9][0-9]?$' then 'Auxiliar del presidente de la asamblea'
     when p_slot ~ '^A[CPA]:[hx]$' then
       (select case when right(p_slot, 1) = 'h' then a.name else 'Auxiliar de ' || a.name end
          from public.areas a where a.id = left(p_slot, 2))
