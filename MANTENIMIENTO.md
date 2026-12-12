@@ -68,7 +68,7 @@ La app es una página estática; la parte colaborativa usa un proyecto de **Supa
 
 ### Puesta en marcha (una sola vez)
 
-1. **Esquema:** en Supabase → *SQL Editor*, pega y ejecuta `supabase/01_esquema.sql` completo (si ya habías ejecutado una versión anterior, aplica los parches `03_…` a `07_…` en orden o reinicia con `99_…`). Los detalles de roles, reglas y funciones están en `supabase/LEEME_SQL.md`.
+1. **Esquema:** en Supabase → *SQL Editor*, pega y ejecuta `supabase/01_esquema.sql` completo (si ya habías ejecutado una versión anterior, aplica los parches `03_…` a `08_…` en orden o reinicia con `99_…`). Los detalles de roles, reglas y funciones están en `supabase/LEEME_SQL.md`.
 2. **Administrador general:** crea tu cuenta (en la app o en *Authentication → Users*) y ejecuta:
    `update public.profiles set is_superadmin = true, can_create_events = true where email = 'TU_CORREO';`
    Desde la pestaña *Cuenta* podrás dar permiso de crear eventos a otras cuentas.
@@ -121,6 +121,7 @@ La app es una página estática; la parte colaborativa usa un proyecto de **Supa
 
 | Versión | Cambios |
 |---|---|
+| 2.4 | **Importación mejorada** (revisión previa para CSV y PDF, coincidencias por correo o nombre sin importar acentos/mayúsculas/orden, completar/actualizar/omitir existentes) y **auxiliares del presidente** (sin cartas; aparecen en Asamblea y en Dir. dptos.). En la nube la importación no requiere cambios de esquema; los auxiliares del presidente requieren `supabase/08_parche_auxiliares_presidente.sql` |
 | 2.3 | **Auxiliares sin límite** por departamento (campo vacío adicional en Asignación; filas de continuación y segunda hoja en el PDF de Dir. dptos.; del 4.º auxiliar de Audio y Video en adelante el puesto es «Auxiliar»). En la nube requiere el parche `supabase/07_parche_auxiliares_sin_limite.sql` |
 | 2.2 | **Edición del directorio** (botón *Editar* con Guardar/Cancelar; todo el equipo puede editar y agregar personas; quitar e importar siguen siendo del administrador del evento; el registro anota el valor anterior) y **pantalla de bienvenida** sin sesión (cuenta o trabajar en este dispositivo). En la nube requiere el parche `supabase/06_parche_edicion_directorio.sql` |
 | 2.1 | Bloque opcional **Tecnología informática y técnicos** dentro de Audio y Video (Asignación, organigrama, directorios y cartas lo agrupan en Audio y Video; Dir. dptos. lo muestra como fila propia). En la nube requiere el parche `supabase/05_parche_tecnologia_informatica.sql` |
